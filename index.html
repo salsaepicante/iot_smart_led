@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RGB Lučka</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    background: linear-gradient(135deg, #1e1e2e 0%, #2d2d44 100%);
+    color: #fff;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  h1 {
+    margin-bottom: 25px;
+    font-size: 1.8em;
+    text-align: center;
+  }
+
+  .card {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 360px;
+    backdrop-filter: blur(10px);
+  }
+
+  /* ===== STATUS ===== */
+  .status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .status-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #555;
+    transition: background 0.3s;
+    box-shadow: 0 0 0 0 rgba(0,0,0,0);
+  }
+
+  .status-dot.on {
+    background: #4ade80;
+    box-shadow: 0 0 12px #4ade80;
+  }
+
+  #duration {
+    font-size: 0.95em;
+    color: #aaa;
+  }
+
+  /* ===== TOGGLE GUMB ===== */
+  #toggleBtn {
+    width: 100%;
+    padding: 16px;
+    font-size: 1.1em;
+    font-weight: 600;
+    border: none;
+    border-radius: 12px;
+    background: #4f46e5;
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  #toggleBtn:hover { background: #6366f1; }
+  #toggleBtn:active { transform: scale(0.98); }
+
+  /* ===== BARVNO KOLO ===== */
+  .wheel-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 10px 0;
+  }
+
+  .color-wheel {
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    background: conic-gradient(
+      hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%),
+      hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%)
+    );
+    position: relative;
+    cursor: pointer;
+    touch-action: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+
+  /* Beli krog v sredini, ki kaže izbrano barvo */
+  .color-preview {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: white;
+    border: 3px solid #1e1e2e;
+    transition: background 0.1s;
+  }
+
+  #colorIndicator {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+
+  /* ===== DRSNIK SVETLOSTI ===== */
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 0.95em;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    height: 8px;
+    -webkit-appearance: none;
+    background: linear-gradient(to right, #333, #fff);
+    border-radius: 4px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    background: #fff;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    background: #fff;
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+  }
+</style>
+</head>
+<body>
+
+<h1>💡 RGB Lučka</h1>
+
+<!-- Status -->
+<div class="card">
+  <div class="status">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Ugasnjeno</span>
+    </div>
+    <div id="duration">0 sek</div>
+  </div>
+</div>
+
+<!-- Vklop/izklop -->
+<div class="card">
+  <button id="toggleBtn">Vklopi / Izklopi</button>
+</div>
+
+<!-- Barvno kolo -->
+<div class="card">
+  <div class="wheel-wrap">
+    <div class="color-wheel" id="colorWheel">
+      <div class="color-preview" id="colorPreview"></div>
+      <div id="colorIndicator"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Drsnik za svetlost -->
+<div class="card">
+  <div class="slider-label">
+    <span>☀️ Svetlost</span>
+    <span id="brightnessValue">100%</span>
+  </div>
+  <input type="range" id="brightnessSlider" min="0" max="100" value="100">
+</div>
+
+<script>
+  // ===== ELEMENTI =====
+  const wheel = document.getElementById('colorWheel');
+  const indicator = document.getElementById('colorIndicator');
+  const preview = document.getElementById('colorPreview');
+  const toggleBtn = document.getElementById('toggleBtn');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const duration = document.getElementById('duration');
+  const brightSlider = document.getElementById('brightnessSlider');
+  const brightValue = document.getElementById('brightnessValue');
+
+  // ===== STANJE =====
+  let currentColor = { r: 255, g: 255, b: 255 };
+
+  // ===== POMOŽNE FUNKCIJE =====
+
+  // Pretvori HSL barvo v RGB (potrebujemo, ker je kolo HSL)
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return {
+      r: Math.round(255 * f(0)),
+      g: Math.round(255 * f(8)),
+      b: Math.round(255 * f(4))
+    };
+  }
+
+  // Izračunaj kot iz pozicije klika/dotika
+  function getAngleFromPoint(clientX, clientY) {
+    const rect = wheel.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    return (angle + 360) % 360;
+  }
+
+  // Posodobi vizualno pozicijo indikatorja
+  function moveIndicator(angle) {
+    const radius = 100;
+    const rad = (angle - 90) * Math.PI / 180;
+    const x = Math.cos(rad) * radius;
+    const y = Math.sin(rad) * radius;
+    indicator.style.left = `calc(50% + ${x}px)`;
+    indicator.style.top = `calc(50% + ${y}px)`;
+  }
+
+  // Glavna funkcija: posodobi barvo iz kota
+  function updateColorFromAngle(angle) {
+    moveIndicator(angle);
+    currentColor = hslToRgb(angle, 100, 50);
+    preview.style.background = `rgb(${currentColor.r}, ${currentColor.g}, ${currentColor.b})`;
+    sendColor();
+  }
+
+  // ===== KOMUNIKACIJA S PICOM =====
+
+  // Pošlje GET zahtevo z timeoutom 3s - bolj zanesljivo kot fetch na embedded napravah
+  let pendingSend = null;
+
+  function poslji(url, callback) {
+    const xhr = new XMLHttpRequest();
+    xhr.timeout = 3000;
+    xhr.open('GET', url, true);
+    xhr.onload = () => {
+      if (callback) {
+        try { callback(JSON.parse(xhr.responseText)); }
+        catch(e) { console.log('JSON napaka:', e); }
+      }
+    };
+    xhr.onerror   = () => console.log('Napaka:', url);
+    xhr.ontimeout = () => console.log('Timeout:', url);
+    xhr.send();
+  }
+
+  // Barvo pošiljamo z 150ms zamikom - čakamo da se Pico sprosti
+  function sendColor() {
+    clearTimeout(pendingSend);
+    pendingSend = setTimeout(() => {
+      poslji(`/set_color?r=${currentColor.r}&g=${currentColor.g}&b=${currentColor.b}`);
+    }, 150);
+  }
+
+  function sendBrightness(value) {
+    poslji(`/set_brightness?v=${value}`);
+  }
+
+  function sendToggle() {
+    poslji('/toggle', () => updateStatus());
+  }
+
+  // Vsako sekundo preverimo stanje s Pico-ta
+  function updateStatus() {
+    poslji('/status', data => {
+      if (data.on) {
+        statusDot.classList.add('on');
+        statusText.textContent = 'Prizgano';
+      } else {
+        statusDot.classList.remove('on');
+        statusText.textContent = 'Ugasnjeno';
+      }
+      duration.textContent = data.seconds + ' sek';
+    });
+  }
+
+  // ===== DOGODKI ZA BARVNO KOLO (miška + dotik) =====
+  let isDragging = false;
+
+  function startDrag(e) {
+    isDragging = true;
+    handleMove(e);
+  }
+
+  function endDrag() { isDragging = false; }
+
+  function handleMove(e) {
+    if (!isDragging) return;
+    e.preventDefault();
+    const point = e.touches ? e.touches[0] : e;
+    const angle = getAngleFromPoint(point.clientX, point.clientY);
+    updateColorFromAngle(angle);
+  }
+
+  // Miška (računalnik)
+  wheel.addEventListener('mousedown', startDrag);
+  document.addEventListener('mousemove', handleMove);
+  document.addEventListener('mouseup', endDrag);
+
+  // Dotik (telefon)
+  wheel.addEventListener('touchstart', startDrag, { passive: false });
+  document.addEventListener('touchmove', handleMove, { passive: false });
+  document.addEventListener('touchend', endDrag);
+
+  // ===== DRSNIK SVETLOSTI =====
+  brightSlider.addEventListener('input', (e) => {
+    const val = e.target.value;
+    brightValue.textContent = val + '%';
+    sendBrightness(val);
+  });
+
+  // ===== GUMB =====
+  toggleBtn.addEventListener('click', sendToggle);
+
+  // ===== ZAGON =====
+  moveIndicator(0);
+  updateStatus();
+  setInterval(updateStatus, 1000);  // osvežuj status vsako sekundo
+</script>
+
+</body>
+</html>
